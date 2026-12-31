@@ -5,21 +5,30 @@ nothing is ever invoked in a writing mode -- memgc is called in `plan` mode
 only, never `apply`.
 """
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
-CTXLENS_DIR = "/Users/parthsingh/Developer/ctxlens"
-SQUEEZE_DIR = "/Users/parthsingh/Developer/squeeze"
-MEMGC_DIR = "/Users/parthsingh/Developer/memgc"
-MEMBENCH_DIR = "/Users/parthsingh/Developer/membench"
-AGENTVCR_DIR = "/Users/parthsingh/Developer/agentvcr"
+_REPOS_ROOT = Path(__file__).resolve().parents[3]
 
-# memgc.parse.load_records is pure, read-only .md parsing (no Ollama, no
-# writes) -- imported in-process just to recover each record's `modified`
-# date for age_days, since memgc's own `plan` JSON doesn't carry it.
-sys.path.insert(0, MEMGC_DIR)
-from memgc.parse import load_records  # noqa: E402
+CTXLENS_DIR = os.environ.get("CTXLENS_DIR", str(_REPOS_ROOT / "ctxlens"))
+SQUEEZE_DIR = os.environ.get("SQUEEZE_DIR", str(_REPOS_ROOT / "squeeze"))
+MEMGC_DIR = os.environ.get("MEMGC_DIR", str(_REPOS_ROOT / "memgc"))
+MEMBENCH_DIR = os.environ.get("MEMBENCH_DIR", str(_REPOS_ROOT / "membench"))
+AGENTVCR_DIR = os.environ.get("AGENTVCR_DIR", str(_REPOS_ROOT / "agentvcr"))
+
+
+def _load_memgc_records(memory_dir: str):
+    """Lazy-import memgc.parse.load_records (pure read-only .md parsing)."""
+    try:
+        from memgc.parse import load_records
+    except ImportError:
+        if os.path.isdir(MEMGC_DIR) and MEMGC_DIR not in sys.path:
+            sys.path.insert(0, MEMGC_DIR)
+        from memgc.parse import load_records
+    return load_records(memory_dir)
 
 
 def _probe_import(repo_dir: str, module: str, timeout: float = 5) -> bool:
@@ -113,7 +122,7 @@ def analyze_squeeze(session_path: str, use_llm: bool) -> dict:
 def _age_days(memory_dir: str) -> dict:
     now = datetime.now(timezone.utc)
     out = {}
-    for r in load_records(memory_dir):
+    for r in _load_memgc_records(memory_dir):
         if not r.modified:
             out[r.name] = None
             continue

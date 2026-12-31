@@ -7,7 +7,7 @@ API for the AgentOps Console frontend. Binds `127.0.0.1` only.
 ## Run
 
 ```bash
-cd /Users/parthsingh/Developer/agentops-console/api
+cd api
 uv run uvicorn app.main:app --port 8000
 # or: uv run python -m app.main
 ```
